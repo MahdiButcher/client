@@ -10,6 +10,7 @@ import {
 import { useSyncExternalStore } from "react";
 
 import { api, nodeApi, type CallToken } from "./api";
+import { CallReconnectController, type ReconnectState } from "./callReconnect";
 import { onAnyNode } from "./events";
 import { nodeManager } from "./nodes";
 import { notificationMode } from "./notificationPreferences";
@@ -71,10 +72,18 @@ export interface CallSnapshot {
   outgoing: OutgoingCall | null;
   active: ActiveCall | null;
   notice: string | null;
+  reconnect: ReconnectState;
 }
 
 class CallEngine {
-  private snap: CallSnapshot = { incoming: null, outgoing: null, active: null, notice: null };
+  private reconnectCtrl: CallReconnectController;
+  private snap: CallSnapshot = {
+    incoming: null,
+    outgoing: null,
+    active: null,
+    notice: null,
+    reconnect: { reconnecting: false, attempt: 0, maxAttempts: 5, exhausted: false },
+  };
   private listeners = new Set<() => void>();
   private room: Room | null = null;
   private audioHost: HTMLDivElement;
@@ -91,6 +100,9 @@ class CallEngine {
   }
 
   constructor() {
+    this.reconnectCtrl = new CallReconnectController(5, 1200, (reconnect) => {
+      this.set({ reconnect });
+    });
     this.audioHost = document.createElement("div");
     this.audioHost.style.display = "none";
     document.body.append(this.audioHost);
@@ -313,6 +325,14 @@ class CallEngine {
         .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
           this.removeOutput(track);
           refresh();
+        })
+        .on(RoomEvent.Reconnecting, () => {
+          if (this.room !== room) return;
+          this.reconnectCtrl.start(async () => this.room === room && room.state === "connected");
+        })
+        .on(RoomEvent.Reconnected, () => {
+          if (this.room !== room) return;
+          this.reconnectCtrl.cancel();
         })
         .on(RoomEvent.Disconnected, () => {
           if (this.room === room) void this.teardown();
@@ -555,6 +575,7 @@ class CallEngine {
   }
 
   async end() {
+    this.reconnectCtrl.cancel();
     const a = this.snap.active;
     const notify = a ? this.callApi(a.nodeId, `/calls/${a.id}/end`, "POST").catch(() => {}) : undefined;
     await this.teardown();
@@ -562,6 +583,7 @@ class CallEngine {
   }
 
   private async teardown(notice?: string) {
+    this.reconnectCtrl.cancel();
     this.connectingId = undefined;
     stopRingtone();
     const hadActive = Boolean(this.snap.active);

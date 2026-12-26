@@ -1,6 +1,9 @@
 // B04: Streamer Mode controller — automatically hides invite codes & sensitive info and mutes alerts
 // during screen sharing, restoring exact prior preferences when screen sharing ends.
 
+import { useSyncExternalStore } from "react";
+import { getSettings, updateSettings } from "./settings";
+
 export interface StreamerPreviousPrefs {
   soundsEnabled: boolean;
   desktopNotifications: boolean;
@@ -39,4 +42,41 @@ export class StreamerModeController {
     if (!this.active) return text;
     return text.replace(/tiscord:\/\/join\?[^\s]+/gi, "[invite hidden in Streamer Mode]");
   }
+}
+
+const listeners = new Set<() => void>();
+export const streamerMode = new StreamerModeController();
+
+function emit() {
+  listeners.forEach((fn) => fn());
+}
+
+export function setStreamerModeEnabled(enabled: boolean): void {
+  if (enabled) {
+    if (streamerMode.isActive()) return;
+    const s = getSettings();
+    const mutedPrefs = streamerMode.enter({
+      soundsEnabled: s.soundsEnabled,
+      desktopNotifications: s.desktopNotifications,
+      hidePreviews: s.hidePreviews,
+    });
+    updateSettings(mutedPrefs);
+    emit();
+  } else {
+    const prev = streamerMode.exit();
+    if (!prev) return;
+    updateSettings(prev);
+    emit();
+  }
+}
+
+export function useStreamerMode(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => streamerMode.isActive(),
+    () => false,
+  );
 }

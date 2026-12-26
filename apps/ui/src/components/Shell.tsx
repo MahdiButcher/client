@@ -98,6 +98,7 @@ import { hasPerm, PERM, PERM_ALL } from "../lib/permissions";
 import { remote } from "../lib/remote";
 import { actionIds, chord, describe, type Action } from "../lib/keybinds";
 import { getSettings, updateSettings, useHotkeys } from "../lib/settings";
+import { setStreamerModeEnabled, useStreamerMode } from "../lib/streamerMode";
 import { isDesktop, tauri } from "../lib/session";
 import { notifyDesktop, playMessageSound, setDndMode, syncUnreadTitleAndBadge } from "../lib/sound";
 import { toast } from "../lib/toast";
@@ -372,6 +373,18 @@ export function Shell({
 
   const v = useVoice();
   const callSnap = useCall();
+  const streamerActive = useStreamerMode();
+  const autoStreamerRef = useRef(false);
+  const isSharingScreen = Boolean(v.sharing || callSnap.active?.sharing);
+  useEffect(() => {
+    if (isSharingScreen && getSettings().streamerModeAuto && !streamerActive) {
+      autoStreamerRef.current = true;
+      setStreamerModeEnabled(true);
+    } else if (!isSharingScreen && autoStreamerRef.current) {
+      autoStreamerRef.current = false;
+      setStreamerModeEnabled(false);
+    }
+  }, [isSharingScreen, streamerActive]);
   const hotkeys = useHotkeys();
   const globalSyncedActionsRef = useRef<Set<Action>>(new Set());
   const shortcutHint = (action: Action) => hotkeys[action] ? " (" + describe(hotkeys[action]) + ")" : "";
@@ -2898,6 +2911,14 @@ export function Shell({
       }
     }}>
       {/* 1. Server Rail */}
+      {streamerActive && (
+        <div className="streamer-banner" role="status">
+          <span>Streamer Mode is enabled — notifications muted &amp; invites masked</span>
+          <Button size="sm" variant="secondary" onClick={() => { autoStreamerRef.current = false; setStreamerModeEnabled(false); }}>
+            Disable
+          </Button>
+        </div>
+      )}
       <nav className="rail" aria-label="Navigation">
         <div className={"rail-item" + (section === "home" ? " active" : "")}>
           <button

@@ -17,6 +17,7 @@ import { onAnyNode, sendToNode } from "./events";
 import { nodeManager } from "./nodes";
 import { applyMicSettings, micSettingsChanged, preloadMicProcessing, publishProcessedMicrophone, type MicPlayback } from "./noise";
 import { chord, matchesPtt, mouseCode } from "./keybinds";
+import { PushToMuteController } from "./pushToMute";
 import { getSettings, subscribeSettings, updateSettings, type Settings } from "./settings";
 import { SpeakingMonitor } from "./speaking";
 import { screenTicket } from "./rustdesk";
@@ -203,7 +204,10 @@ class VoiceEngine {
     window.addEventListener("keyup", (e) => this.key(e, false));
     window.addEventListener("mousedown", e => this.key(e, true));
     window.addEventListener("mouseup", e => this.key(e, false));
-    window.addEventListener("blur", () => this.setPtt(false));
+    window.addEventListener("blur", () => {
+      this.setPtt(false);
+      this.setPushToMute(false);
+    });
     window.addEventListener("pagehide", () => {
       if (this.volumeTimer) this.savePrefs();
     });
@@ -918,11 +922,26 @@ class VoiceEngine {
     this.applyAllOutputs();
     return this.syncMic();
   }
+  private ptm = new PushToMuteController();
   private recordingBinding = false;
   setRecordingBinding(active: boolean) {
     this.recordingBinding = active;
-    if (active) this.setPtt(false);
+    if (active) {
+      this.setPtt(false);
+      this.setPushToMute(false);
+    }
     if (getSettings().pttEnabled) void this.syncGlobalPtt();
+  }
+
+  setPushToMute(down: boolean) {
+    if (down && (this.recordingBinding || this.testRestoreDeafen !== undefined)) return;
+    if (!down) {
+      const res = this.ptm.onKeyUp();
+      if (res.changed) void this.setAudioState(res.nextMuted, this.snap.deafened);
+      return;
+    }
+    const res = this.ptm.onKeyDown(this.snap.muted);
+    if (res.changed) void this.setAudioState(res.nextMuted, this.snap.deafened);
   }
 
   setPtt(down: boolean) {
@@ -934,9 +953,22 @@ class VoiceEngine {
   }
   private key(e: KeyboardEvent | MouseEvent, down: boolean) {
     const s = getSettings();
-    if (!s.pttEnabled || this.recordingBinding || tauri()) return;
     const code = "code" in e ? e.code : mouseCode(e.button);
     if (!code) return;
+    const ptmBinding = s.hotkeys.pushToMute;
+    if (ptmBinding && !this.recordingBinding && (this.directCall || this.snap.status !== "idle")) {
+      if (!down) {
+        const keys = ptmBinding.split("+");
+        if (keys.at(-1) === code || keys.includes(code.replace(/(Left|Right)$/, "").replace("Control", "Ctrl"))) {
+          this.setPushToMute(false);
+        }
+      } else if (!("repeat" in e && e.repeat) && matchesPtt(ptmBinding, chord(e, code))) {
+        if (!(e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable=true]"))) {
+          this.setPushToMute(true);
+        }
+      }
+    }
+    if (!s.pttEnabled || this.recordingBinding || tauri()) return;
     if (!down) {
       const keys = s.pttKey.split("+");
       if (keys.at(-1) === code || keys.includes(code.replace(/(Left|Right)$/, "").replace("Control", "Ctrl"))) this.setPtt(false);

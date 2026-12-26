@@ -1,10 +1,10 @@
 import { keyLabel } from "./util";
 
-export const actions = { mute: "Mute / unmute", deafen: "Deafen / undeafen", camera: "Toggle camera", leave: "Disconnect" };
+export const actions = { mute: "Mute / unmute", deafen: "Deafen / undeafen", camera: "Toggle camera", leave: "Disconnect", pushToMute: "Push to mute" };
 export type Action = keyof typeof actions;
 export type Bindings = Record<Action, string>;
 export const defaults: Bindings = {
-  mute: "Ctrl+Shift+KeyM", deafen: "Ctrl+Shift+KeyD", camera: "Ctrl+Shift+KeyE", leave: "Ctrl+Shift+KeyH",
+  mute: "Ctrl+Shift+KeyM", deafen: "Ctrl+Shift+KeyD", camera: "Ctrl+Shift+KeyE", leave: "Ctrl+Shift+KeyH", pushToMute: "",
 };
 export const actionIds = Object.keys(actions) as Action[];
 export const modifier = (code: string) => /^(Shift|Control|Alt|Meta)(Left|Right)$/.test(code);

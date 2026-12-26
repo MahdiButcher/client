@@ -116,7 +116,7 @@ export function CallLayer() {
           />
           <div className="call-mini-meta">
             <b>{c.active.peerName}</b>
-            <small>{elapsed}</small>
+            <small>{c.reconnect.reconnecting ? `Reconnecting (${c.reconnect.attempt}/${c.reconnect.maxAttempts})…` : elapsed}</small>
           </div>
           <button
             type="button"
@@ -178,6 +178,12 @@ export function CallLayer() {
                 <Minimize2 size={16} strokeWidth={1.8} />
               </button>
             </div>
+
+            {c.reconnect.reconnecting && (
+              <div className="call-reconnect-banner" role="status" aria-live="polite">
+                Reconnecting to call… (attempt {Math.max(1, c.reconnect.attempt)}/{c.reconnect.maxAttempts})
+              </div>
+            )}
 
             <div className="call-stage">
               {c.active.remoteScreen ? (

@@ -48,6 +48,7 @@ export interface Settings {
   desktopAlerts: Partial<Record<DesktopKind, boolean>>;
   hidePreviews: boolean;
   desktopNotifications: boolean;
+  streamerModeAuto: boolean;
   gameDetectionEnabled: boolean;
   manualGameId: string | null;
   autoCheckUpdates: boolean;
@@ -81,6 +82,7 @@ const DEFAULTS: Settings = {
   desktopAlerts: defaultDesktopAlerts,
   hidePreviews: false,
   desktopNotifications: false,
+  streamerModeAuto: true,
   gameDetectionEnabled: true,
   manualGameId: null,
   autoCheckUpdates: true,
@@ -97,7 +99,7 @@ function save() {
   pendingSave = undefined;
   try { localStorage.setItem(KEY, JSON.stringify({ ...current, devUpdatesConfirmed: current.updateIncludePrerelease })); } catch { /* storage unavailable */ }
 }
-window.addEventListener("pagehide", () => { if (pendingSave) save(); });
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => { if (pendingSave) save(); });
 
 function safeParse(s: string | null): Partial<Settings> {
   try {
@@ -105,6 +107,7 @@ function safeParse(s: string | null): Partial<Settings> {
     const { autoGainControl, echoCancellation, devUpdatesConfirmed, ...rest } = JSON.parse(s);
     return {
       ...rest,
+      streamerModeAuto: rest.streamerModeAuto !== false,
       // Older versions saved true by default, without an explicit opt-in.
       updateIncludePrerelease: devUpdatesConfirmed === true && rest.updateIncludePrerelease === true,
       autoGainControl: audioEffectMode(autoGainControl) ?? DEFAULTS.autoGainControl,
