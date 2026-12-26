@@ -73,6 +73,7 @@ import { extractUrls, hostnameOf, normalizeLinksInText } from "../lib/links";
 import { mentionsUser, RichMessage } from "../lib/markdown";
 import { nodeManager } from "../lib/nodes";
 import { isDesktop } from "../lib/session";
+import { computeVisibleWindow, preserveAnchorOffset } from "../lib/virtualList";
 import { toast } from "../lib/toast";
 import { dayOf, timeOf } from "../lib/util";
 import { AnchoredPopup } from "./AnchoredPopup";
@@ -718,6 +719,11 @@ function Conversation({
   const [lightbox, setLightbox] = useState<{ src: string; filename: string } | null>(null);
   const [detachedSlice, setDetachedSlice] = useState(false);
   const detachedRef = useRef(false);
+  const [scrollMetrics, setScrollMetrics] = useState({ top: 0, height: 700 });
+  const scrollRaf = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (scrollRaf.current !== null) cancelAnimationFrame(scrollRaf.current);
+  }, []);
 
   // Search state
   const [searchTerm, setSearchTerm] = useState("");
@@ -892,7 +898,7 @@ function Conversation({
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (preserveScroll.current !== null && el) {
-      el.scrollTop += el.scrollHeight - preserveScroll.current;
+      el.scrollTop = preserveAnchorOffset(el.scrollTop, preserveScroll.current, el.scrollHeight);
       preserveScroll.current = null;
       return;
     }
@@ -1158,7 +1164,15 @@ function Conversation({
 
   const nicknames = useMemo(() => new Map(mentionUsers.map(m => [m.id, m.nickname])), [mentionUsers]);
   const typingList = Object.keys(typers);
-  let lastDay = "";
+  const virtualized = messages.length > 120;
+  const virtualWin = useMemo(
+    () => (virtualized
+      ? computeVisibleWindow(messages.length, scrollMetrics.top, scrollMetrics.height, 64, 15)
+      : { start: 0, end: messages.length, topSpacerPx: 0, bottomSpacerPx: 0, renderedCount: messages.length }),
+    [messages.length, scrollMetrics.height, scrollMetrics.top, virtualized],
+  );
+  const visibleMessages = virtualized ? messages.slice(virtualWin.start, virtualWin.end) : messages;
+  let lastDay = virtualWin.start > 0 ? dayOf(messages[virtualWin.start - 1].createdAt) : "";
 
   return (
     <section
@@ -1240,6 +1254,16 @@ function Conversation({
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           if (el.scrollTop < 60 && hasMore && !loadingOlder) void loadOlder();
+          if (messages.length > 120 && scrollRaf.current === null) {
+            const top = el.scrollTop;
+            const height = el.clientHeight || 700;
+            scrollRaf.current = requestAnimationFrame(() => {
+              scrollRaf.current = null;
+              setScrollMetrics((prev) =>
+                Math.abs(prev.top - top) < 40 && Math.abs(prev.height - height) < 40 ? prev : { top, height },
+              );
+            });
+          }
         }}
       >
         {hasMore && (
@@ -1256,7 +1280,11 @@ function Conversation({
             <p>{emptySubtitle}</p>
           </div>
         )}
-        {messages.map((m, i) => {
+        {virtualized && virtualWin.topSpacerPx > 0 && (
+          <div style={{ height: virtualWin.topSpacerPx }} aria-hidden="true" />
+        )}
+        {visibleMessages.map((m, localIdx) => {
+          const i = virtualWin.start + localIdx;
           const prev = messages[i - 1];
           const day = dayOf(m.createdAt);
           const newDay = day !== lastDay;
@@ -1614,6 +1642,9 @@ function Conversation({
             </div>
           );
         })}
+        {virtualized && virtualWin.bottomSpacerPx > 0 && (
+          <div style={{ height: virtualWin.bottomSpacerPx }} aria-hidden="true" />
+        )}
         <div ref={bottom} />
       </div>
 

@@ -9,7 +9,7 @@ self.addEventListener("activate", (event) => {
 // Only the public shell of an approved client is needed to reopen during an
 // outage. Never put API, authorization, file, invite or notification URLs here.
 const SHELL = "tiscord-hybrid-shell-v1";
-const bundle = /^\/assets\/index-[\w-]+\.(js|css)$/;
+const bundle = /^\/assets\/[\w.-]+\.(js|css)$/;
 self.addEventListener("message", event => {
   if (event.data?.type !== "prepare-regional-shell" || !event.source?.url ||
       new URL(event.source.url).origin !== self.location.origin) return;
@@ -18,7 +18,9 @@ self.addEventListener("message", event => {
     const index = await fetch("/", {credentials:"omit", cache:"no-cache", redirect:"error"});
     if (!index.ok || !index.headers.get("content-type")?.includes("text/html")) return;
     const html = await index.clone().text();
-    const files = Array.from(html.matchAll(/(?:src|href)="(\/assets\/index-[\w-]+\.(?:js|css))"/g), m => m[1]);
+    const files = Array.from(new Set(
+      Array.from(html.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css))"/g), m => m[1]),
+    ));
     if (!files.some(f=>f.endsWith(".js")) || !files.some(f=>f.endsWith(".css"))) return;
     await cache.addAll(files.map(path => new Request(path, {credentials:"omit", redirect:"error"})));
     await cache.put("/", index);
@@ -34,7 +36,16 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || request.method !== "GET") return;
   if (bundle.test(url.pathname) && !url.search) {
-    event.respondWith(caches.match(request, {cacheName:SHELL}).then(hit => hit || fetch(request)));
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") {
+        void cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    })());
   } else if (request.mode === "navigate" && url.pathname === "/") {
     event.respondWith((async () => {
       try {
