@@ -1,5 +1,6 @@
 import { nodeManager } from "./nodes";
 import { getServer, getToken } from "./session";
+import { uploadWithProgress, type UploadTaskResult } from "./uploadProgress";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -84,6 +85,28 @@ export async function uploadFile(
   if (res.status === 401 && token) onUnauthorized();
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || res.statusText);
   return data as Attachment;
+}
+
+export function uploadFileWithProgress(
+  scope: "channel" | "dm" | "saved" | "group",
+  scopeId: string,
+  file: File,
+  spoiler = false,
+  onProgress: (percent: number) => void = () => {},
+): UploadTaskResult<Attachment> {
+  const token = getToken();
+  const form = new FormData();
+  form.append("scope", scope);
+  form.append("scope_id", scopeId);
+  if (spoiler) form.append("spoiler", "true");
+  form.append("file", file, file.name);
+  const headers: Record<string, string> = token ? { authorization: "Bearer " + token } : {};
+  const task = uploadWithProgress<Attachment>(getServer() + "/api/uploads", form, headers, onProgress);
+  const promise = task.promise.catch((err: unknown) => {
+    if (err instanceof Error && /\(401\)/.test(err.message) && token) onUnauthorized();
+    throw err;
+  });
+  return { promise, cancel: task.cancel };
 }
 
 export async function fetchAttachmentBlob(id: string): Promise<Blob> {
