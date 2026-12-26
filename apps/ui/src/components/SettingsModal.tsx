@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatElapsed, useActivity } from "../lib/activity";
 import { api, type BotAccount, gameIconUrl, type Guild, uploadAvatar, uploadUserBanner, type User, userBannerUrl } from "../lib/api";
 import { readTheme, type ThemeFont } from "../lib/appearance";
+import { type Locale, localeNames, setLocale, t, useLocale } from "../lib/i18n";
 import { nodeManager, useNodes } from "../lib/nodes";
 import { disablePush, enablePush, installWebApp, isInstalled, pushEnabled, supportsPush } from "../lib/pwa";
 import { getServer, isDesktop, tauri } from "../lib/session";
@@ -134,6 +135,7 @@ export function SettingsModal({
   nodeId: string | null;
 }) {
   const s = useSettings();
+  const locale = useLocale();
   const act = useActivity();
   const upd = useUpdater();
   const { nodes, activeNodeId } = useNodes();
@@ -338,56 +340,56 @@ export function SettingsModal({
 
 
   return (
-    <Modal open={open} onClose={onClose} title={editProfile ? "Edit Profile & Activity" : "Settings"} size={editProfile ? "md" : "lg"}>
+    <Modal open={open} onClose={onClose} title={editProfile ? t("settings.editProfileTitle", undefined, locale) : t("settings.title", undefined, locale)} size={editProfile ? "md" : "lg"}>
       <div className={editProfile ? "profile-layout" : "set-layout"}>
         {!editProfile && <nav className="set-nav" aria-label="Settings categories">
           <button type="button" className={"set-nav-item" + (tab === "account" ? " active" : "")} onClick={() => setTab("account")}>
-            <UserIcon size={16} strokeWidth={1.8} /> Edit Profile
+            <UserIcon size={16} strokeWidth={1.8} /> {t("settings.tab.account", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "devices" ? " active" : "")} onClick={() => setTab("devices")}>
-            <Laptop size={16} strokeWidth={1.8} /> Devices
+            <Laptop size={16} strokeWidth={1.8} /> {t("settings.tab.devices", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "password" ? " active" : "")} onClick={() => setTab("password")}>
-            <KeyRound size={16} strokeWidth={1.8} /> Password
+            <KeyRound size={16} strokeWidth={1.8} /> {t("settings.tab.password", undefined, locale)}
           </button>
           {isDesktop && <button type="button" className={"set-nav-item" + (tab === "startup" ? " active" : "")} onClick={() => setTab("startup")}>
-            <Power size={16} strokeWidth={1.8} /> Startup
+            <Power size={16} strokeWidth={1.8} /> {t("settings.tab.startup", undefined, locale)}
           </button>}
           <button type="button" className={"set-nav-item" + (tab === "appearance" ? " active" : "")} onClick={() => setTab("appearance")}>
-            <Palette size={16} strokeWidth={1.8} /> Appearance
+            <Palette size={16} strokeWidth={1.8} /> {t("settings.tab.appearance", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "notifications" ? " active" : "")} onClick={() => setTab("notifications")}>
-            <Bell size={16} strokeWidth={1.8} /> Notifications
+            <Bell size={16} strokeWidth={1.8} /> {t("settings.tab.notifications", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "activity" ? " active" : "")} onClick={() => setTab("activity")}>
-            <Gamepad2 size={16} strokeWidth={1.8} /> Game Activity
+            <Gamepad2 size={16} strokeWidth={1.8} /> {t("settings.tab.activity", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "voice" ? " active" : "")} onClick={() => setTab("voice")}>
-            <Mic size={16} strokeWidth={1.8} /> Voice &amp; Audio
+            <Mic size={16} strokeWidth={1.8} /> {t("settings.tab.voice", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "keybinds" ? " active" : "")} onClick={() => setTab("keybinds")}>
-            <Keyboard size={16} strokeWidth={1.8} /> Keybinds
+            <Keyboard size={16} strokeWidth={1.8} /> {t("settings.tab.keybinds", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "remote" ? " active" : "")} onClick={() => setTab("remote")}>
-            <Monitor size={16} strokeWidth={1.8} /> Remote Desktop
+            <Monitor size={16} strokeWidth={1.8} /> {t("settings.tab.remote", undefined, locale)}
           </button>
           <button type="button" className={"set-nav-item" + (tab === "bots" ? " active" : "")} onClick={() => setTab("bots")}>
-            <Bot size={16} strokeWidth={1.8} /> Developer Bots
+            <Bot size={16} strokeWidth={1.8} /> {t("settings.tab.bots", undefined, locale)}
           </button>
           {isDesktop && (
             <button type="button" className={"set-nav-item" + (tab === "updates" ? " active" : "")} onClick={() => setTab("updates")}>
-              <Download size={16} strokeWidth={1.8} /> Updates
+              <Download size={16} strokeWidth={1.8} /> {t("settings.tab.updates", undefined, locale)}
             </button>
           )}
           <button type="button" className={"set-nav-item" + (tab === "help" ? " active" : "")} onClick={() => setTab("help")}>
-            <HelpCircle size={16} strokeWidth={1.8} /> Help
+            <HelpCircle size={16} strokeWidth={1.8} /> {t("settings.tab.help", undefined, locale)}
           </button>
           <div className="set-nav-sep" />
           {isDesktop && <button type="button" className={"set-nav-item" + (tab === "server" ? " active" : "")} onClick={() => setTab("server")}>
-            <Server size={16} strokeWidth={1.8} /> Change server
+            <Server size={16} strokeWidth={1.8} /> {t("settings.tab.server", undefined, locale)}
           </button>}
           <button type="button" className="set-nav-item danger" onClick={onLogout}>
-            <LogOut size={16} strokeWidth={1.8} /> Log out
+            <LogOut size={16} strokeWidth={1.8} /> {t("auth.logout", undefined, locale)}
           </button>
         </nav>}
 
@@ -1080,6 +1082,7 @@ export function SettingsModal({
 
 function AppearanceSettings() {
   const { theme, palette, font, avatarRadius } = useSettings();
+  const locale = useLocale();
   const [share, setShare] = useState("");
   function exportTheme() {
     const activePalette = theme === "custom" ? palette : theme === "light"
@@ -1091,9 +1094,16 @@ function AppearanceSettings() {
   }
   const colorFields = [["background", "Background"], ["accent", "Accent"], ["text", "Text"]] as const;
   return <div className="set-section">
-    <SettingRow title="Theme">
-      <Segmented aria-label="Theme" items={[
-        { value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "custom", label: "Custom" },
+    <SettingRow title={t("settings.language", undefined, locale)} hint={t("settings.languageHint", undefined, locale)}>
+      <Segmented aria-label={t("settings.language", undefined, locale)} items={[
+        { value: "en", label: localeNames.en }, { value: "fa", label: localeNames.fa },
+      ]} value={locale} onValueChange={v => setLocale(v as Locale)} />
+    </SettingRow>
+    <SettingRow title={t("settings.theme", undefined, locale)}>
+      <Segmented aria-label={t("settings.theme", undefined, locale)} items={[
+        { value: "dark", label: t("settings.themeDark", undefined, locale) },
+        { value: "light", label: t("settings.themeLight", undefined, locale) },
+        { value: "custom", label: t("settings.themeCustom", undefined, locale) },
       ]} value={theme} onValueChange={v => updateSettings({ theme: v as ThemeMode })} />
     </SettingRow>
     {theme === "custom" && <SettingRow title="Custom colors">
