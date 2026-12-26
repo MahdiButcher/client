@@ -1,5 +1,5 @@
 import { defaults, type Bindings } from "./keybinds";
-import { defaultPalette, type ThemeFont, type ThemePalette } from "./appearance";
+import { defaultPalette, type MessageDensity, type ThemeFont, type ThemePalette } from "./appearance";
 import { useSyncExternalStore } from "react";
 
 export type NoiseMode = "off" | "standard" | "strong" | "sonora";
@@ -25,6 +25,9 @@ export interface Settings {
   palette: ThemePalette;
   font: ThemeFont;
   avatarRadius: number;
+  fontScale: number;
+  messageDensity: MessageDensity;
+  highContrast: boolean;
   inputDeviceId: string;
   outputDeviceId: string;
   cameraDeviceId: string;
@@ -59,6 +62,9 @@ const DEFAULTS: Settings = {
   palette: defaultPalette,
   font: "default",
   avatarRadius: 50,
+  fontScale: 14,
+  messageDensity: "cozy",
+  highContrast: false,
   inputDeviceId: "default",
   outputDeviceId: "default",
   cameraDeviceId: "default",
@@ -105,6 +111,11 @@ function safeParse(s: string | null): Partial<Settings> {
     const { autoGainControl, echoCancellation, devUpdatesConfirmed, ...rest } = JSON.parse(s);
     return {
       ...rest,
+      fontScale: typeof rest.fontScale === "number" && Number.isFinite(rest.fontScale)
+        ? Math.max(12, Math.min(20, Math.round(rest.fontScale)))
+        : DEFAULTS.fontScale,
+      messageDensity: rest.messageDensity === "compact" ? "compact" : "cozy",
+      highContrast: rest.highContrast === true,
       // Older versions saved true by default, without an explicit opt-in.
       updateIncludePrerelease: devUpdatesConfirmed === true && rest.updateIncludePrerelease === true,
       autoGainControl: audioEffectMode(autoGainControl) ?? DEFAULTS.autoGainControl,

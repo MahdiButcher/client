@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatElapsed, useActivity } from "../lib/activity";
 import { api, type BotAccount, gameIconUrl, type Guild, uploadAvatar, uploadUserBanner, type User, userBannerUrl } from "../lib/api";
-import { readTheme, type ThemeFont } from "../lib/appearance";
+import { type MessageDensity, readTheme, type ThemeFont, themePresets } from "../lib/appearance";
 import { nodeManager, useNodes } from "../lib/nodes";
 import { disablePush, enablePush, installWebApp, isInstalled, pushEnabled, supportsPush } from "../lib/pwa";
 import { getServer, isDesktop, tauri } from "../lib/session";
@@ -1079,7 +1079,7 @@ export function SettingsModal({
 }
 
 function AppearanceSettings() {
-  const { theme, palette, font, avatarRadius } = useSettings();
+  const { theme, palette, font, avatarRadius, fontScale, messageDensity, highContrast } = useSettings();
   const [share, setShare] = useState("");
   function exportTheme() {
     const activePalette = theme === "custom" ? palette : theme === "light"
@@ -1095,6 +1095,24 @@ function AppearanceSettings() {
       <Segmented aria-label="Theme" items={[
         { value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "custom", label: "Custom" },
       ]} value={theme} onValueChange={v => updateSettings({ theme: v as ThemeMode })} />
+    </SettingRow>
+    <SettingRow title="Quick presets" hint="Apply a curated palette with one click.">
+      <div className="theme-presets">
+        {themePresets.map((preset) => {
+          const active = theme === "custom" && palette.background === preset.palette.background && palette.accent === preset.palette.accent;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={"theme-preset-btn" + (active ? " active" : "")}
+              onClick={() => updateSettings({ theme: "custom", palette: preset.palette })}
+            >
+              <span className="theme-preset-swatch" style={{ background: preset.palette.background, borderColor: preset.palette.accent }} />
+              <span>{preset.name}</span>
+            </button>
+          );
+        })}
+      </div>
     </SettingRow>
     {theme === "custom" && <SettingRow title="Custom colors">
       <div className="settings-inline">
@@ -1112,6 +1130,20 @@ function AppearanceSettings() {
         items={[{ value: "default", label: "Inter" }, { value: "vazirmatn", label: "Vazirmatn" },
           { value: "system", label: "System" }, { value: "serif", label: "Serif" }, { value: "mono", label: "Monospace" }]} />
     </SettingRow>
+    <SettingRow title="Font size" value={`${fontScale}px`}>
+      <Slider min={12} max={18} aria-label="Font size" value={fontScale} onValueChange={value => updateSettings({ fontScale: value })} />
+    </SettingRow>
+    <SettingRow title="Message density" hint="Compact reduces vertical spacing between messages.">
+      <Segmented aria-label="Message density" items={[
+        { value: "cozy", label: "Cozy" }, { value: "compact", label: "Compact" },
+      ]} value={messageDensity} onValueChange={v => updateSettings({ messageDensity: v as MessageDensity })} />
+    </SettingRow>
+    <ToggleRow
+      title="High contrast"
+      hint="Increases border and secondary text contrast for better legibility."
+      checked={highContrast}
+      onChange={value => updateSettings({ highContrast: value })}
+    />
     <SettingRow title="Avatar roundness" value={`${avatarRadius}%`}>
       <div className="settings-inline">
         <Avatar name="Tiscord" size={40} />
